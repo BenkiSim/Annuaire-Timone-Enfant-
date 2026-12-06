@@ -232,6 +232,18 @@
     border-top: 1px solid var(--trait);
   }
   .entree:first-child { border-top: 0; }
+  .groupe + .groupe { border-top: 1px solid var(--trait); }
+  .groupe h3 {
+    margin: 0;
+    padding: 10px 14px 6px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--lien);
+    background: var(--gris-fond);
+  }
+  .groupe h3 + .entree { border-top: 0; }
   .identite { flex: 1; min-width: 0; }
   .nom { font-weight: 700; color: var(--texte); }
   .note { font-size: 12px; color: var(--doux); margin-top: 2px; }
@@ -559,6 +571,62 @@ function emailsDe(entree) {
   return entree.emails || (entree.email ? [entree.email] : []);
 }
 
+/* ---------- Regroupement dans une rubrique ---------- */
+const GROUPES = [
+  { id: "soins", titre: "IDE et cadres", motif: /^ide\b|\bide\b|infirmi|\bcadres?\b|puericult|sage-femme|\bsf\b|aide-soign|\bipa\b/ },
+  { id: "secretariat", titre: "Secrétariats et rendez-vous", motif: /secretari|\brdv\b|rendez-vous|accueil|agent administratif|bureau des entree/ },
+  { id: "medecins", titre: "Médecins et internes", motif: /^(dr|pr)\b|\b(dr|pr|docteur|professeur)\.? |medecins?\b|bureau medical|\binternes?\b|\bsenior\b|\bcca\b|\bassistant\b|docteur junior|\bavis\b|anesthesiste|anesthesite|pediatre|neonatologue|\bgarde$/ },
+];
+const AUTRES = { id: "autres", titre: "Autres numéros du service" };
+
+// Professionnels non médicaux et lignes techniques : jamais rangés avec les IDE ou les médecins.
+const HORS_GROUPE = /psycholog|assistante sociale|dieteti|educat|kine|orthophon|\bfax\b/;
+
+// On regarde d'abord la fin du nom (« IDE : Secrétariat » -> Secrétariat), puis le nom entier.
+function groupeDe(entree) {
+  for (const n of [normaliser(entree.nom.split(" : ").pop()), normaliser(entree.nom)]) {
+    if (HORS_GROUPE.test(n)) return AUTRES;
+    const g = GROUPES.find((x) => x.motif.test(n));
+    if (g) return g;
+  }
+  return AUTRES;
+}
+
+// Nom de famille d'un médecin (« Dr. Céline ROMAN » -> « roman »), pour le tri alphabétique.
+function nomDeFamille(nom) {
+  const t = nom.split(" : ").pop();
+  const m = t.match(/^(?:dr|pr|docteur|professeur)\.?\s+(.*)/i);
+  if (!m) return null;
+  const majuscules = m[1].match(/\b[A-ZÀ-Ý][A-ZÀ-Ý'\-]{1,}\b/g);
+  return normaliser(majuscules ? majuscules.join(" ") : m[1]);
+}
+
+// Retire un préfixe redondant : « Urgences : Dr ARNOUX » dans la rubrique Urgences devient « Dr ARNOUX ».
+function nomAffiche(entree, section, groupe) {
+  const morceaux = entree.nom.split(" : ");
+  if (morceaux.length < 2) return entree.nom;
+  const p = normaliser(morceaux[0]);
+  const s = normaliser(section.nom + " " + (section.court || ""));
+  const g = normaliser(groupe.titre);
+  if (s.includes(p) || g.includes(p) || p === "medecins") return morceaux.slice(1).join(" : ");
+  return entree.nom;
+}
+
+function grouper(section) {
+  const paquets = new Map([...GROUPES, AUTRES].map((g) => [g.id, { groupe: g, entrees: [] }]));
+  for (const e of section.entrees) paquets.get(groupeDe(e).id).entrees.push(e);
+  const med = paquets.get("medecins").entrees;
+  const sansNom = med.filter((e) => !nomDeFamille(e.nom));
+  const nommes = med.filter((e) => nomDeFamille(e.nom)).sort((a, b) => nomDeFamille(a.nom).localeCompare(nomDeFamille(b.nom), "fr"));
+  paquets.get("medecins").entrees = [...sansNom, ...nommes];
+  const remplis = [...paquets.values()].filter((x) => x.entrees.length);
+  // Pas d'intertitre pour une petite rubrique ou une rubrique d'un seul type.
+  if (section.entrees.length < 5 || remplis.length < 2) return [{ groupe: null, entrees: section.entrees }];
+  const ordre = ["secretariat", "soins", "medecins", "autres"];
+  // Les secrétariats d'abord, puis IDE, médecins et le reste.
+  return remplis.sort((a, b) => ordre.indexOf(a.groupe.id) - ordre.indexOf(b.groupe.id));
+}
+
 function afficher() {
   const contenu = $("contenu");
   const raccourcis = $("raccourcis");
@@ -582,10 +650,13 @@ function afficher() {
 
   for (const section of hopital.sections) {
     const liste = el("div", { class: "liste" });
-    for (const entree of section.entrees) {
+    for (const paquet of grouper(section)) {
+    const conteneur = paquet.groupe ? el("div", { class: "groupe" }, el("h3", {}, paquet.groupe.titre)) : liste;
+    if (paquet.groupe) liste.append(conteneur);
+    for (const entree of paquet.entrees) {
       const emails = emailsDe(entree);
       const identite = el("div", { class: "identite" },
-        el("div", { class: "nom" }, entree.nom, etiquetteEntree(entree)),
+        el("div", { class: "nom" }, paquet.groupe ? nomAffiche(entree, section, paquet.groupe) : entree.nom, etiquetteEntree(entree)),
         entree.note ? el("div", { class: "note" }, entree.note) : null);
       if (emails.length) {
         identite.append(el("div", { class: "mails" },
@@ -595,13 +666,14 @@ function afficher() {
       for (const n of entree.numeros) actions.append(blocNumero(n, entree, section));
       if (!entree.numeros.length && !emails.length) actions.append(el("span", { class: "vide" }, "Numéro à compléter"));
       const bloc = el("div", { class: "entree" }, identite, actions.children.length ? actions : null);
-      bloc.dataset.recherche = normaliser([section.nom, entree.nom, entree.note, ...emails,
+      bloc.dataset.recherche = normaliser([section.nom, paquet.groupe && paquet.groupe.titre, entree.nom, entree.note, ...emails,
         ...entree.numeros.map((i) => {
           const { n, libelle } = lireNumero(i);
           const a = analyser(n, hopital);
           return [n, a.tel, a.poste, libelle].filter(Boolean).join(" ");
         })].join(" "));
-      liste.append(bloc);
+      conteneur.append(bloc);
+    }
     }
     ajouterSection(section.nom, section.court, liste);
   }
@@ -627,6 +699,9 @@ function filtrer() {
       const ok = mots.every((m) => bloc.dataset.recherche.includes(m));
       bloc.hidden = !ok;
       if (ok) visibles++;
+    }
+    for (const groupe of section.querySelectorAll(".groupe")) {
+      groupe.hidden = !groupe.querySelector(".entree:not([hidden])");
     }
     section.hidden = visibles === 0;
     const bouton = document.querySelector(`#raccourcis [data-cible="${section.id}"]`);
