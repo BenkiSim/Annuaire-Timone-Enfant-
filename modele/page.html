@@ -331,6 +331,12 @@
   .reglage { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; margin-bottom: 10px; font-size: 14px; }
   .reglage input { width: 20px; height: 20px; margin-top: 1px; flex: none; accent-color: var(--bleu); }
   .petit { font-size: 12px; color: var(--doux); }
+  .fiche { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin-top: 0; margin-bottom: 12px; font-size: 14px; }
+  .fiche dt { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); padding-top: 2px; }
+  .fiche dd { margin: 0; font-weight: 600; }
+  .fiche-numero { font-size: 18px; font-weight: 700 !important; color: var(--lien); letter-spacing: .02em; }
+  .fiche-alerte { border-left: 4px solid var(--orange); background: var(--gris-fond); padding: 8px 10px; font-size: 13px !important; }
+  button.lien { background: none; border: 0; padding: 0; color: var(--lien); font-weight: 700; text-decoration: underline; font-size: inherit; }
 </style>
 </head>
 <body>
@@ -371,6 +377,11 @@
     <span>Ajouter #31# devant chaque numéro (appel masqué)<br>
     <span class="petit">Fonctionne sur Android. Sur iPhone, Apple bloque ce préfixe dans les liens : utiliser le réglage du téléphone ci-dessous.</span></span>
   </label>
+  <label class="reglage">
+    <input type="checkbox" id="optionConfirmer">
+    <span>Afficher une fiche de vérification avant chaque appel<br>
+    <span class="petit">Rappelle le service, la ligne, le lieu et signale les numéros partagés entre plusieurs services.</span></span>
+  </label>
   <p><strong>Masquer son numéro sur iPhone</strong></p>
   <ol>
     <li>Ouvrir Réglages, puis Téléphone (ou Apps, puis Téléphone).</li>
@@ -389,10 +400,18 @@
 </dialog>
 
 <dialog id="fenetreAppel">
-  <h3>Appel non masqué</h3>
-  <p>Sur iPhone, l'appel partira avec le numéro visible, sauf si « Afficher mon numéro » est désactivé dans les réglages du téléphone.</p>
+  <h3>Vérifier avant d'appeler</h3>
+  <dl class="fiche">
+    <dt>Service</dt><dd id="ficheNom"></dd>
+    <dt>Ligne</dt><dd id="ficheLigne"></dd>
+    <dt>Lieu</dt><dd id="ficheLieu"></dd>
+    <dt>Numéro</dt><dd id="ficheNumero" class="fiche-numero"></dd>
+  </dl>
+  <p id="ficheCommun" class="fiche-alerte" hidden></p>
+  <p id="ficheMasque" class="petit"></p>
+  <p id="ficheIphone" class="fiche-alerte" hidden>Appel non masqué : sur iPhone, le numéro sera visible sauf si « Afficher mon numéro » est désactivé dans les réglages du téléphone. <button type="button" class="lien" id="voirReglages">Voir comment faire</button></p>
   <div class="boutons">
-    <button type="button" id="voirReglages">Voir comment faire</button>
+    <button type="button" id="annulerAppel">Annuler</button>
     <a href="#" class="fort" id="appelerQuandMeme">Appeler</a>
   </div>
 </dialog>
@@ -414,6 +433,7 @@ function lirePrefs() {
 function ecrirePrefs(p) { localStorage.setItem(PREFS, JSON.stringify(p)); }
 let prefs = lirePrefs();
 if (prefs.prefixe === undefined) prefs.prefixe = !estIOS;
+if (prefs.confirmer === undefined) prefs.confirmer = true;
 
 /* ---------- Chiffrement ---------- */
 const b64 = {
@@ -486,7 +506,7 @@ function lireNumero(item) {
   return typeof item === "string" ? { n: item } : item;
 }
 
-function blocNumero(item, entree) {
+function blocNumero(item, entree, section) {
   const { n, libelle, fax } = lireNumero(item);
   const a = analyser(n, hopital.regle);
   if (a.type === "poste-seul") {
@@ -506,6 +526,7 @@ function blocNumero(item, entree) {
     el("span", { class: "num" }, formater(a.tel)),
     el("span", { class: "detail" }, detail));
   lien.dataset.tel = a.tel;
+  lien._fiche = { entree, section, libelle, tel: a.tel, poste: a.poste, type: a.type };
   return lien;
 }
 
@@ -553,7 +574,7 @@ function afficher() {
           ...emails.map((m) => el("a", { class: "mail", href: "mailto:" + m }, m))));
       }
       const actions = el("div", { class: "actions" });
-      for (const n of entree.numeros) actions.append(blocNumero(n, entree));
+      for (const n of entree.numeros) actions.append(blocNumero(n, entree, section));
       if (!entree.numeros.length && !emails.length) actions.append(el("span", { class: "vide" }, "Numéro à compléter"));
       const bloc = el("div", { class: "entree" }, identite, actions.children.length ? actions : null);
       bloc.dataset.recherche = normaliser([section.nom, entree.nom, entree.note, ...emails,
@@ -610,8 +631,29 @@ function choisirHopital(id) {
   afficher();
 }
 
+// Numéro complet -> liste des services (tous hôpitaux) qui le partagent.
+let index = new Map();
+function construireIndex() {
+  index = new Map();
+  for (const h of annuaire.hopitaux) {
+    for (const s of h.sections) {
+      for (const e of s.entrees) {
+        for (const i of e.numeros) {
+          const { n, fax } = lireNumero(i);
+          const a = analyser(n, h.regle);
+          if (!a.tel || fax || e.fax) continue;
+          if (!index.has(a.tel)) index.set(a.tel, []);
+          const liste = index.get(a.tel);
+          if (!liste.some((x) => x.e === e)) liste.push({ e, h, nom: e.nom, hop: h.nom });
+        }
+      }
+    }
+  }
+}
+
 function demarrer(donnees) {
   annuaire = donnees;
+  construireIndex();
   $("verrou").hidden = true;
   $("appli").hidden = false;
   const choix = $("choixHopital");
@@ -653,27 +695,47 @@ $("choixHopital").addEventListener("change", (e) => { choisirHopital(e.target.va
 function ouvrirReglages() {
   $("optionPrefixe").checked = prefs.prefixe;
   $("optionIphoneFait").checked = !!prefs.iphoneFait;
+  $("optionConfirmer").checked = prefs.confirmer;
   $("fenetreReglages").showModal();
 }
 $("boutonReglages").addEventListener("click", ouvrirReglages);
 $("ouvrirReglagesBandeau").addEventListener("click", ouvrirReglages);
 $("fermerReglages").addEventListener("click", () => $("fenetreReglages").close());
 $("optionPrefixe").addEventListener("change", (e) => { prefs.prefixe = e.target.checked; ecrirePrefs(prefs); afficher(); });
+$("optionConfirmer").addEventListener("change", (e) => { prefs.confirmer = e.target.checked; ecrirePrefs(prefs); });
 $("optionIphoneFait").addEventListener("change", (e) => { prefs.iphoneFait = e.target.checked; ecrirePrefs(prefs); majBandeau(); });
 $("verrouiller").addEventListener("click", () => {
   localStorage.removeItem(CLE_STOCKAGE);
   location.reload();
 });
 
-// Sur iPhone, sans préfixe ni réglage confirmé : avertir avant l'appel.
+// Fiche de vérification avant l'appel (et avertissement iPhone si l'appel n'est pas masqué).
 $("contenu").addEventListener("click", (e) => {
   const lien = e.target.closest("a.appel");
-  if (!lien || prefs.prefixe || !estIOS || prefs.iphoneFait) return;
+  if (!lien) return;
+  const iphoneNonMasque = estIOS && !prefs.prefixe && !prefs.iphoneFait;
+  if (!prefs.confirmer && !iphoneNonMasque) return;
   e.preventDefault();
+  const f = lien._fiche;
+  $("ficheNom").textContent = f.entree.nom;
+  let ligne = f.libelle || (f.type === "interne" ? "Poste " + f.poste : "Ligne principale");
+  if (f.type === "interne" && f.libelle) ligne += " (poste " + f.poste + ")";
+  $("ficheLigne").textContent = ligne;
+  $("ficheLieu").textContent = [hopital.nom, f.section.nom, f.entree.note].filter(Boolean).join(" · ");
+  $("ficheNumero").textContent = formater(f.tel);
+  const autres = (index.get(f.tel) || []).filter((x) => x.e !== f.entree && x.nom !== f.entree.nom);
+  $("ficheCommun").hidden = autres.length === 0;
+  $("ficheCommun").textContent = autres.length
+    ? "Numéro partagé avec : " + autres.map((x) => x.nom + (x.h !== hopital ? " (" + x.hop + ")" : "")).join(", ") + ". La personne qui répond n'est peut-être pas celle du service recherché."
+    : "";
+  $("ficheMasque").textContent = prefs.prefixe ? "Appel masqué : #31# ajouté devant le numéro."
+    : (estIOS && prefs.iphoneFait ? "Appel masqué par le réglage du téléphone." : "");
+  $("ficheIphone").hidden = !iphoneNonMasque;
   $("appelerQuandMeme").href = lien.href;
   $("fenetreAppel").showModal();
 });
 $("appelerQuandMeme").addEventListener("click", () => $("fenetreAppel").close());
+$("annulerAppel").addEventListener("click", () => $("fenetreAppel").close());
 $("voirReglages").addEventListener("click", () => { $("fenetreAppel").close(); ouvrirReglages(); });
 
 /* ---------- Démarrage ---------- */
