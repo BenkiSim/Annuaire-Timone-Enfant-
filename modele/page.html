@@ -211,7 +211,7 @@
     text-decoration: none;
   }
   .appel .num { font-size: 16px; font-weight: 600; letter-spacing: .02em; }
-  .appel .detail { font-size: 12px; opacity: .85; }
+  .appel .detail { font-size: 12px; opacity: .85; max-width: 170px; }
   .etiquette {
     display: inline-block;
     font-size: 11px;
@@ -233,7 +233,7 @@
     color: var(--doux);
   }
   .non-appelable .num { font-size: 16px; font-weight: 600; color: var(--texte); }
-  .non-appelable .detail { font-size: 12px; }
+  .non-appelable .detail { font-size: 12px; max-width: 170px; }
   .mail {
     display: inline-flex;
     align-items: center;
@@ -430,19 +430,27 @@ function normaliser(s) {
   return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-function blocNumero(brut, entree) {
-  const a = analyser(brut, hopital.regle);
+// Un numéro est soit une chaîne, soit { n, libelle, fax }.
+function lireNumero(item) {
+  return typeof item === "string" ? { n: item } : item;
+}
+
+function blocNumero(item, entree) {
+  const { n, libelle, fax } = lireNumero(item);
+  const a = analyser(n, hopital.regle);
   if (a.type === "poste-seul") {
     return el("span", { class: "non-appelable" },
       el("span", { class: "num" }, a.poste),
-      el("span", { class: "detail" }, "Poste interne uniquement"));
+      el("span", { class: "detail" }, libelle ? libelle + " (poste interne uniquement)" : "Poste interne uniquement"));
   }
-  const detail = a.type === "interne" ? "Poste " + a.poste : "Numéro public";
-  if (entree.fax) {
+  if (fax || entree.fax) {
     return el("span", { class: "non-appelable" },
       el("span", { class: "num" }, formater(a.tel)),
-      el("span", { class: "detail" }, "Fax"));
+      el("span", { class: "detail" }, libelle || "Fax"));
   }
+  let detail = libelle;
+  if (a.type === "interne") detail = libelle ? libelle + " (poste " + a.poste + ")" : "Poste " + a.poste;
+  else if (!detail) detail = hopital.regle ? "Numéro public" : "Appeler";
   const lien = el("a", { class: "appel", href: lienAppel(a.tel) },
     el("span", { class: "num" }, formater(a.tel)),
     el("span", { class: "detail" }, detail));
@@ -450,8 +458,10 @@ function blocNumero(brut, entree) {
   return lien;
 }
 
+// L'étiquette « public » n'a de sens que dans un hôpital qui a aussi des postes internes.
 function etiquetteEntree(entree) {
-  const types = new Set(entree.numeros.map((n) => analyser(n, hopital.regle).type));
+  if (!hopital.regle) return null;
+  const types = new Set(entree.numeros.map((i) => analyser(lireNumero(i).n, hopital.regle).type));
   return types.has("public") ? el("span", { class: "etiquette public" }, "public") : null;
 }
 
@@ -495,8 +505,12 @@ function afficher() {
       for (const n of entree.numeros) actions.append(blocNumero(n, entree));
       if (!entree.numeros.length && !emails.length) actions.append(el("span", { class: "vide" }, "Numéro à compléter"));
       const bloc = el("div", { class: "entree" }, identite, actions.children.length ? actions : null);
-      bloc.dataset.recherche = normaliser([section.nom, entree.nom, entree.note, ...emails, ...entree.numeros,
-        ...entree.numeros.map((n) => { const a = analyser(n, hopital.regle); return (a.tel || "") + " " + (a.poste || ""); })].join(" "));
+      bloc.dataset.recherche = normaliser([section.nom, entree.nom, entree.note, ...emails,
+        ...entree.numeros.map((i) => {
+          const { n, libelle } = lireNumero(i);
+          const a = analyser(n, hopital.regle);
+          return [n, a.tel, a.poste, libelle].filter(Boolean).join(" ");
+        })].join(" "));
       liste.append(bloc);
     }
     ajouterSection(section.nom, section.court, liste);

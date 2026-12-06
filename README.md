@@ -26,9 +26,16 @@ Régénérer la page après modification de la liste :
 MOT_DE_PASSE='...' node outils/construire.mjs
 ```
 
+## Hôpitaux
+
+- CH Toulon (Sainte-Musse) : annuaire du service de pédiatrie.
+- AP-HM Timone, Hôpital Nord et Conception : services liés à la pédiatrie, relevés sur fr.ap-hm.fr/services le 6 décembre 2026.
+
+Le choix de l'hôpital se fait en haut de la page et reste mémorisé. Un numéro peut porter un libellé (« Secrétariat », « Rendez-vous ») et être marqué comme fax.
+
 ## Règle de conversion des postes
 
-Chaque hôpital définit une règle dans `regle`. Pour Toulon, un poste à 5 chiffres commençant par 4 (ex. 45849) devient le numéro direct 04 94 14 58 49. Les autres postes (6xxxx, 8xxxx, 5xxxx, 1xxxx) sont affichés comme « poste interne uniquement », sans bouton d'appel.
+Chaque hôpital peut définir une règle dans `regle` (l'AP-HM n'en a pas : tous ses numéros sont déjà complets). Pour Toulon, un poste à 5 chiffres commençant par 4 (ex. 45849) devient le numéro direct 04 94 14 58 49. Les autres postes (6xxxx, 8xxxx, 5xxxx, 1xxxx) sont affichés comme « poste interne uniquement », sans bouton d'appel.
 
 ## Appel masqué
 
