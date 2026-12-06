@@ -167,23 +167,50 @@
     border-radius: var(--rayon);
     overflow: hidden;
   }
-  .entree { padding: 12px 14px; border-top: 1px solid var(--trait); }
+  .entree {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px 10px 14px;
+    border-top: 1px solid var(--trait);
+  }
   .entree:first-child { border-top: 0; }
-  .nom { font-weight: 600; margin-bottom: 8px; }
-  .nom:last-child { margin-bottom: 0; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .identite { flex: 1; min-width: 0; }
+  .nom { font-weight: 600; }
+  .note { font-size: 13px; color: var(--doux); margin-top: 2px; }
+  .actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex: none; }
+  .mails { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  #raccourcis {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    margin: 10px -14px 0;
+    padding: 0 14px 2px;
+    scrollbar-width: none;
+  }
+  #raccourcis::-webkit-scrollbar { display: none; }
+  #raccourcis button {
+    flex: none;
+    border: 1px solid rgba(255,255,255,.35);
+    background: rgba(255,255,255,.08);
+    color: #fff;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
   .appel {
     display: inline-flex;
     flex-direction: column;
     align-items: flex-start;
-    min-width: 150px;
-    padding: 9px 12px;
+    min-width: 136px;
+    padding: 7px 11px;
     border-radius: 10px;
     background: var(--appel);
     color: var(--appel-texte);
     text-decoration: none;
   }
-  .appel .num { font-size: 17px; font-weight: 600; letter-spacing: .02em; }
+  .appel .num { font-size: 16px; font-weight: 600; letter-spacing: .02em; }
   .appel .detail { font-size: 12px; opacity: .85; }
   .etiquette {
     display: inline-block;
@@ -199,27 +226,29 @@
   .non-appelable {
     display: inline-flex;
     flex-direction: column;
-    padding: 9px 12px;
+    min-width: 136px;
+    padding: 7px 11px;
     border-radius: 10px;
     background: var(--gris-fond);
     color: var(--doux);
   }
-  .non-appelable .num { font-size: 17px; font-weight: 600; color: var(--texte); }
+  .non-appelable .num { font-size: 16px; font-weight: 600; color: var(--texte); }
   .non-appelable .detail { font-size: 12px; }
   .mail {
     display: inline-flex;
     align-items: center;
-    padding: 9px 12px;
-    border-radius: 10px;
+    padding: 5px 10px;
+    border-radius: 8px;
     border: 1px solid var(--trait);
     color: var(--accent);
     text-decoration: none;
-    font-size: 14px;
+    font-size: 13px;
     word-break: break-all;
   }
   @media (prefers-color-scheme: dark) { .mail { color: #8fd0ea; } }
   .vide { color: var(--doux); font-size: 14px; font-style: italic; }
   .info { font-size: 15px; }
+  .info { display: block; }
   .info strong { display: block; margin-bottom: 2px; }
   #aucun { text-align: center; color: var(--doux); margin-top: 40px; }
 
@@ -274,6 +303,7 @@
       <button class="icone" id="boutonReglages" type="button">Réglages</button>
     </div>
     <input type="search" id="recherche" placeholder="Rechercher un nom, un service, un poste" autocomplete="off">
+    <nav id="raccourcis" aria-label="Rubriques"></nav>
   </header>
   <div id="bandeau" hidden>
     <span id="texteBandeau"></span><br>
@@ -422,31 +452,54 @@ function blocNumero(brut, entree) {
 
 function etiquetteEntree(entree) {
   const types = new Set(entree.numeros.map((n) => analyser(n, hopital.regle).type));
-  if (types.has("public")) return el("span", { class: "etiquette public" }, "public");
-  if (types.size) return el("span", { class: "etiquette interne" }, "interne");
-  return null;
+  return types.has("public") ? el("span", { class: "etiquette public" }, "public") : null;
+}
+
+function emailsDe(entree) {
+  return entree.emails || (entree.email ? [entree.email] : []);
 }
 
 function afficher() {
   const contenu = $("contenu");
+  const raccourcis = $("raccourcis");
   contenu.replaceChildren();
+  raccourcis.replaceChildren();
   $("titre").textContent = hopital.nom;
   document.title = "Annuaire - " + hopital.nom;
+
+  const ajouterSection = (titre, court, liste) => {
+    const id = "rubrique-" + raccourcis.children.length;
+    const section = el("section", { id }, el("h2", {}, titre), liste);
+    contenu.append(section);
+    const bouton = el("button", { type: "button" }, court || titre);
+    bouton.dataset.cible = id;
+    bouton.addEventListener("click", () => {
+      const haut = section.getBoundingClientRect().top + window.scrollY - document.querySelector("header").offsetHeight - 6;
+      window.scrollTo({ top: haut, behavior: "smooth" });
+    });
+    raccourcis.append(bouton);
+  };
 
   for (const section of hopital.sections) {
     const liste = el("div", { class: "liste" });
     for (const entree of section.entrees) {
+      const emails = emailsDe(entree);
+      const identite = el("div", { class: "identite" },
+        el("div", { class: "nom" }, entree.nom, etiquetteEntree(entree)),
+        entree.note ? el("div", { class: "note" }, entree.note) : null);
+      if (emails.length) {
+        identite.append(el("div", { class: "mails" },
+          ...emails.map((m) => el("a", { class: "mail", href: "mailto:" + m }, m))));
+      }
       const actions = el("div", { class: "actions" });
       for (const n of entree.numeros) actions.append(blocNumero(n, entree));
-      if (entree.email) actions.append(el("a", { class: "mail", href: "mailto:" + entree.email }, entree.email));
-      if (!entree.numeros.length && !entree.email) actions.append(el("span", { class: "vide" }, "Numéro à compléter"));
-      const bloc = el("div", { class: "entree" },
-        el("div", { class: "nom" }, entree.nom, etiquetteEntree(entree)), actions);
-      bloc.dataset.recherche = normaliser([section.nom, entree.nom, entree.email, ...entree.numeros,
+      if (!entree.numeros.length && !emails.length) actions.append(el("span", { class: "vide" }, "Numéro à compléter"));
+      const bloc = el("div", { class: "entree" }, identite, actions.children.length ? actions : null);
+      bloc.dataset.recherche = normaliser([section.nom, entree.nom, entree.note, ...emails, ...entree.numeros,
         ...entree.numeros.map((n) => { const a = analyser(n, hopital.regle); return (a.tel || "") + " " + (a.poste || ""); })].join(" "));
       liste.append(bloc);
     }
-    contenu.append(el("section", {}, el("h2", {}, section.nom), liste));
+    ajouterSection(section.nom, section.court, liste);
   }
 
   if (hopital.infos && hopital.infos.length) {
@@ -456,7 +509,7 @@ function afficher() {
       bloc.dataset.recherche = normaliser("infos " + info.nom + " " + info.texte);
       liste.append(bloc);
     }
-    contenu.append(el("section", {}, el("h2", {}, "Infos"), liste));
+    ajouterSection("Infos", "Infos", liste);
   }
   filtrer();
 }
@@ -472,6 +525,8 @@ function filtrer() {
       if (ok) visibles++;
     }
     section.hidden = visibles === 0;
+    const bouton = document.querySelector(`#raccourcis [data-cible="${section.id}"]`);
+    if (bouton) bouton.hidden = section.hidden;
     total += visibles;
   }
   $("aucun").hidden = total > 0;
