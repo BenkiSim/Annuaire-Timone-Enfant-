@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f3b4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Annuaire">
+<title>Annuaire</title>
+<style>
+  :root {
+    --fond: #f3f5f7;
+    --carte: #ffffff;
+    --texte: #17222b;
+    --doux: #5d6b77;
+    --trait: #dde3e8;
+    --accent: #0f3b4f;
+    --appel: #127a5b;
+    --appel-texte: #ffffff;
+    --public: #8a4b08;
+    --public-fond: #fdf1e2;
+    --interne-fond: #e4f1ee;
+    --gris-fond: #eceff2;
+    --erreur: #b3261e;
+    --rayon: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #0e1418;
+      --carte: #172128;
+      --texte: #e7edf1;
+      --doux: #93a3ae;
+      --trait: #26333c;
+      --accent: #12495f;
+      --appel: #1f9a74;
+      --public: #f0b66d;
+      --public-fond: #3a2a16;
+      --interne-fond: #16332c;
+      --gris-fond: #222d35;
+      --erreur: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--fond);
+    color: var(--texte);
+    font-size: 16px;
+    line-height: 1.35;
+    -webkit-text-size-adjust: 100%;
+  }
+  button, input, select { font: inherit; }
+  [hidden] { display: none !important; }
+
+  /* Écran de verrouillage */
+  #verrou {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  #verrou form {
+    width: 100%;
+    max-width: 360px;
+    background: var(--carte);
+    border: 1px solid var(--trait);
+    border-radius: var(--rayon);
+    padding: 24px;
+  }
+  #verrou h1 { margin: 0 0 4px; font-size: 22px; }
+  #verrou p { margin: 0 0 18px; color: var(--doux); font-size: 14px; }
+  #verrou input[type=password] {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--trait);
+    border-radius: 8px;
+    background: var(--fond);
+    color: var(--texte);
+    font-size: 17px;
+  }
+  .case { display: flex; gap: 10px; align-items: center; margin: 14px 0 18px; font-size: 15px; }
+  .case input { width: 20px; height: 20px; }
+  .bouton-principal {
+    width: 100%;
+    padding: 13px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    font-size: 17px;
+  }
+  .bouton-principal:disabled { opacity: .6; }
+  #erreur { color: var(--erreur); font-size: 14px; margin: 12px 0 0; min-height: 1em; }
+
+  /* Annuaire */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--accent);
+    color: #fff;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 12px;
+  }
+  .ligne-titre { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .ligne-titre h1 { font-size: 18px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ligne-titre select {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    color: #fff;
+    border: 1px solid rgba(255,255,255,.4);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .ligne-titre select option { color: #000; }
+  .icone {
+    border: 1px solid rgba(255,255,255,.4);
+    background: transparent;
+    color: #fff;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  #recherche {
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 17px;
+    background: #fff;
+    color: #17222b;
+  }
+  #bandeau {
+    margin: 10px 12px 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--public-fond);
+    color: var(--texte);
+    font-size: 14px;
+  }
+  #bandeau button {
+    margin-top: 6px;
+    background: none;
+    border: 0;
+    color: var(--public);
+    font-weight: 600;
+    padding: 0;
+  }
+  main { padding: 4px 12px calc(32px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+  section h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--doux);
+    margin: 20px 4px 8px;
+  }
+  .liste {
+    background: var(--carte);
+    border: 1px solid var(--trait);
+    border-radius: var(--rayon);
+    overflow: hidden;
+  }
+  .entree { padding: 12px 14px; border-top: 1px solid var(--trait); }
+  .entree:first-child { border-top: 0; }
+  .nom { font-weight: 600; margin-bottom: 8px; }
+  .nom:last-child { margin-bottom: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .appel {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 150px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--appel);
+    color: var(--appel-texte);
+    text-decoration: none;
+  }
+  .appel .num { font-size: 17px; font-weight: 600; letter-spacing: .02em; }
+  .appel .detail { font-size: 12px; opacity: .85; }
+  .etiquette {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 6px;
+    vertical-align: 1px;
+  }
+  .etiquette.interne { background: var(--interne-fond); color: var(--appel); }
+  .etiquette.public { background: var(--public-fond); color: var(--public); }
+  .non-appelable {
+    display: inline-flex;
+    flex-direction: column;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--gris-fond);
+    color: var(--doux);
+  }
+  .non-appelable .num { font-size: 17px; font-weight: 600; color: var(--texte); }
+  .non-appelable .detail { font-size: 12px; }
+  .mail {
+    display: inline-flex;
+    align-items: center;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--trait);
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 14px;
+    word-break: break-all;
+  }
+  @media (prefers-color-scheme: dark) { .mail { color: #8fd0ea; } }
+  .vide { color: var(--doux); font-size: 14px; font-style: italic; }
+  .info { font-size: 15px; }
+  .info strong { display: block; margin-bottom: 2px; }
+  #aucun { text-align: center; color: var(--doux); margin-top: 40px; }
+
+  /* Fenêtres */
+  dialog {
+    border: 0;
+    border-radius: var(--rayon);
+    padding: 20px;
+    max-width: 380px;
+    width: calc(100% - 32px);
+    background: var(--carte);
+    color: var(--texte);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h3 { margin: 0 0 10px; font-size: 18px; }
+  dialog p, dialog ol { font-size: 15px; margin: 0 0 12px; }
+  dialog ol { padding-left: 20px; }
+  .boutons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .boutons button, .boutons a {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--trait);
+    background: transparent;
+    color: var(--texte);
+    text-decoration: none;
+    font-size: 15px;
+  }
+  .boutons .fort { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .reglage { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: 15px; }
+  .reglage input { width: 20px; height: 20px; margin-top: 1px; flex: none; }
+  .petit { font-size: 13px; color: var(--doux); }
+</style>
+</head>
+<body>
+
+<div id="verrou">
+  <form id="formulaire" autocomplete="off">
+    <h1>Annuaire</h1>
+    <p>Contenu protégé. Saisir le mot de passe.</p>
+    <input type="password" id="motdepasse" placeholder="Mot de passe" autocomplete="current-password" required>
+    <label class="case"><input type="checkbox" id="memoriser" checked> Mémoriser sur ce téléphone</label>
+    <button class="bouton-principal" type="submit" id="ouvrir">Ouvrir</button>
+    <p id="erreur" role="alert"></p>
+  </form>
+</div>
+
+<div id="appli" hidden>
+  <header>
+    <div class="ligne-titre">
+      <h1 id="titre"></h1>
+      <select id="choixHopital" aria-label="Hôpital" hidden></select>
+      <button class="icone" id="boutonReglages" type="button">Réglages</button>
+    </div>
+    <input type="search" id="recherche" placeholder="Rechercher un nom, un service, un poste" autocomplete="off">
+  </header>
+  <div id="bandeau" hidden>
+    <span id="texteBandeau"></span><br>
+    <button type="button" id="ouvrirReglagesBandeau">Voir comment faire</button>
+  </div>
+  <main id="contenu"></main>
+  <p id="aucun" hidden>Aucun résultat.</p>
+</div>
+
+<dialog id="fenetreReglages">
+  <h3>Réglages</h3>
+  <label class="reglage">
+    <input type="checkbox" id="optionPrefixe">
+    <span>Ajouter #31# devant chaque numéro (appel masqué)<br>
+    <span class="petit">Fonctionne sur Android. Sur iPhone, Apple bloque ce préfixe dans les liens : utiliser le réglage du téléphone ci-dessous.</span></span>
+  </label>
+  <p><strong>Masquer son numéro sur iPhone</strong></p>
+  <ol>
+    <li>Ouvrir Réglages, puis Téléphone (ou Apps, puis Téléphone).</li>
+    <li>Toucher « Afficher mon numéro ».</li>
+    <li>Désactiver l'option.</li>
+  </ol>
+  <p class="petit">Ce réglage s'applique à tous les appels du téléphone.</p>
+  <label class="reglage">
+    <input type="checkbox" id="optionIphoneFait">
+    <span>Le numéro est déjà masqué dans les réglages du téléphone</span>
+  </label>
+  <div class="boutons">
+    <button type="button" id="verrouiller">Verrouiller</button>
+    <button type="button" class="fort" id="fermerReglages">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="fenetreAppel">
+  <h3>Appel non masqué</h3>
+  <p>Sur iPhone, l'appel partira avec le numéro visible, sauf si « Afficher mon numéro » est désactivé dans les réglages du téléphone.</p>
+  <div class="boutons">
+    <button type="button" id="voirReglages">Voir comment faire</button>
+    <a href="#" class="fort" id="appelerQuandMeme">Appeler</a>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const DONNEES_CHIFFREES = /*DONNEES_CHIFFREES*/null;
+
+const CLE_STOCKAGE = "annuaire.cle";
+const PREFS = "annuaire.prefs";
+const $ = (id) => document.getElementById(id);
+
+const estIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+function lirePrefs() {
+  try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { return {}; }
+}
+function ecrirePrefs(p) { localStorage.setItem(PREFS, JSON.stringify(p)); }
+let prefs = lirePrefs();
+if (prefs.prefixe === undefined) prefs.prefixe = !estIOS;
+
+/* ---------- Chiffrement ---------- */
+const b64 = {
+  vers: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))),
+  depuis: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+};
+
+async function deriverCle(motDePasse) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(motDePasse), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt: b64.depuis(DONNEES_CHIFFREES.sel), iterations: DONNEES_CHIFFREES.iterations },
+    base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+}
+
+async function dechiffrer(cle) {
+  const clair = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64.depuis(DONNEES_CHIFFREES.iv) }, cle, b64.depuis(DONNEES_CHIFFREES.donnees));
+  return JSON.parse(new TextDecoder().decode(clair));
+}
+
+async function cleMemorisee() {
+  const s = localStorage.getItem(CLE_STOCKAGE);
+  if (!s) return null;
+  try {
+    return await crypto.subtle.importKey("raw", b64.depuis(s), "AES-GCM", false, ["decrypt"]);
+  } catch (e) { return null; }
+}
+
+/* ---------- Numéros ---------- */
+function formater(n) { return n.replace(/(\d{2})(?=\d)/g, "$1 "); }
+
+// Classe un numéro brut selon la règle de l'hôpital.
+function analyser(brut, regle) {
+  const d = brut.replace(/\D/g, "");
+  if (d.length === 10) {
+    if (regle && d.startsWith(regle.prefixeDirect)) {
+      return { type: "interne", tel: d, poste: regle.prefixePoste + d.slice(-regle.chiffresConserves) };
+    }
+    return { type: "public", tel: d };
+  }
+  if (regle && d.length === 5 && d.startsWith(regle.prefixePoste)) {
+    return { type: "interne", tel: regle.prefixeDirect + d.slice(-regle.chiffresConserves), poste: d };
+  }
+  return { type: "poste-seul", poste: d };
+}
+
+function lienAppel(tel) {
+  return prefs.prefixe ? "tel:%2331%23" + tel : "tel:" + tel;
+}
+
+/* ---------- Affichage ---------- */
+let annuaire = null;
+let hopital = null;
+
+function el(balise, attrs, ...enfants) {
+  const n = document.createElement(balise);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else if (k.startsWith("data-")) n.setAttribute(k, v); else n[k] = v;
+  }
+  for (const e of enfants) if (e != null) n.append(e);
+  return n;
+}
+
+function normaliser(s) {
+  return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+function blocNumero(brut, entree) {
+  const a = analyser(brut, hopital.regle);
+  if (a.type === "poste-seul") {
+    return el("span", { class: "non-appelable" },
+      el("span", { class: "num" }, a.poste),
+      el("span", { class: "detail" }, "Poste interne uniquement"));
+  }
+  const detail = a.type === "interne" ? "Poste " + a.poste : "Numéro public";
+  if (entree.fax) {
+    return el("span", { class: "non-appelable" },
+      el("span", { class: "num" }, formater(a.tel)),
+      el("span", { class: "detail" }, "Fax"));
+  }
+  const lien = el("a", { class: "appel", href: lienAppel(a.tel) },
+    el("span", { class: "num" }, formater(a.tel)),
+    el("span", { class: "detail" }, detail));
+  lien.dataset.tel = a.tel;
+  return lien;
+}
+
+function etiquetteEntree(entree) {
+  const types = new Set(entree.numeros.map((n) => analyser(n, hopital.regle).type));
+  if (types.has("public")) return el("span", { class: "etiquette public" }, "public");
+  if (types.size) return el("span", { class: "etiquette interne" }, "interne");
+  return null;
+}
+
+function afficher() {
+  const contenu = $("contenu");
+  contenu.replaceChildren();
+  $("titre").textContent = hopital.nom;
+  document.title = "Annuaire - " + hopital.nom;
+
+  for (const section of hopital.sections) {
+    const liste = el("div", { class: "liste" });
+    for (const entree of section.entrees) {
+      const actions = el("div", { class: "actions" });
+      for (const n of entree.numeros) actions.append(blocNumero(n, entree));
+      if (entree.email) actions.append(el("a", { class: "mail", href: "mailto:" + entree.email }, entree.email));
+      if (!entree.numeros.length && !entree.email) actions.append(el("span", { class: "vide" }, "Numéro à compléter"));
+      const bloc = el("div", { class: "entree" },
+        el("div", { class: "nom" }, entree.nom, etiquetteEntree(entree)), actions);
+      bloc.dataset.recherche = normaliser([section.nom, entree.nom, entree.email, ...entree.numeros,
+        ...entree.numeros.map((n) => { const a = analyser(n, hopital.regle); return (a.tel || "") + " " + (a.poste || ""); })].join(" "));
+      liste.append(bloc);
+    }
+    contenu.append(el("section", {}, el("h2", {}, section.nom), liste));
+  }
+
+  if (hopital.infos && hopital.infos.length) {
+    const liste = el("div", { class: "liste" });
+    for (const info of hopital.infos) {
+      const bloc = el("div", { class: "entree info" }, el("strong", {}, info.nom), info.texte);
+      bloc.dataset.recherche = normaliser("infos " + info.nom + " " + info.texte);
+      liste.append(bloc);
+    }
+    contenu.append(el("section", {}, el("h2", {}, "Infos"), liste));
+  }
+  filtrer();
+}
+
+function filtrer() {
+  const mots = normaliser($("recherche").value).split(/\s+/).filter(Boolean);
+  let total = 0;
+  for (const section of $("contenu").children) {
+    let visibles = 0;
+    for (const bloc of section.querySelectorAll(".entree")) {
+      const ok = mots.every((m) => bloc.dataset.recherche.includes(m));
+      bloc.hidden = !ok;
+      if (ok) visibles++;
+    }
+    section.hidden = visibles === 0;
+    total += visibles;
+  }
+  $("aucun").hidden = total > 0;
+}
+
+function majBandeau() {
+  const afficherBandeau = estIOS && !prefs.iphoneFait;
+  $("bandeau").hidden = !afficherBandeau;
+  $("texteBandeau").textContent = "Sur iPhone, le masquage automatique (#31#) est bloqué par Apple. Le numéro doit être masqué une fois dans les réglages du téléphone.";
+}
+
+function choisirHopital(id) {
+  hopital = annuaire.hopitaux.find((h) => h.id === id) || annuaire.hopitaux[0];
+  prefs.hopital = hopital.id;
+  ecrirePrefs(prefs);
+  afficher();
+}
+
+function demarrer(donnees) {
+  annuaire = donnees;
+  $("verrou").hidden = true;
+  $("appli").hidden = false;
+  const choix = $("choixHopital");
+  if (annuaire.hopitaux.length > 1) {
+    choix.replaceChildren(...annuaire.hopitaux.map((h) => el("option", { value: h.id }, h.nom)));
+    choix.hidden = false;
+    $("titre").hidden = true;
+  }
+  choisirHopital(prefs.hopital);
+  choix.value = hopital.id;
+  majBandeau();
+}
+
+/* ---------- Événements ---------- */
+$("formulaire").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("erreur").textContent = "";
+  $("ouvrir").disabled = true;
+  $("ouvrir").textContent = "Ouverture...";
+  try {
+    const cle = await deriverCle($("motdepasse").value);
+    const donnees = await dechiffrer(cle);
+    if ($("memoriser").checked) {
+      localStorage.setItem(CLE_STOCKAGE, b64.vers(await crypto.subtle.exportKey("raw", cle)));
+    }
+    $("motdepasse").value = "";
+    demarrer(donnees);
+  } catch (e) {
+    $("erreur").textContent = "Mot de passe incorrect.";
+  } finally {
+    $("ouvrir").disabled = false;
+    $("ouvrir").textContent = "Ouvrir";
+  }
+});
+
+$("recherche").addEventListener("input", filtrer);
+$("choixHopital").addEventListener("change", (e) => { choisirHopital(e.target.value); window.scrollTo(0, 0); });
+
+function ouvrirReglages() {
+  $("optionPrefixe").checked = prefs.prefixe;
+  $("optionIphoneFait").checked = !!prefs.iphoneFait;
+  $("fenetreReglages").showModal();
+}
+$("boutonReglages").addEventListener("click", ouvrirReglages);
+$("ouvrirReglagesBandeau").addEventListener("click", ouvrirReglages);
+$("fermerReglages").addEventListener("click", () => $("fenetreReglages").close());
+$("optionPrefixe").addEventListener("change", (e) => { prefs.prefixe = e.target.checked; ecrirePrefs(prefs); afficher(); });
+$("optionIphoneFait").addEventListener("change", (e) => { prefs.iphoneFait = e.target.checked; ecrirePrefs(prefs); majBandeau(); });
+$("verrouiller").addEventListener("click", () => {
+  localStorage.removeItem(CLE_STOCKAGE);
+  location.reload();
+});
+
+// Sur iPhone, sans préfixe ni réglage confirmé : avertir avant l'appel.
+$("contenu").addEventListener("click", (e) => {
+  const lien = e.target.closest("a.appel");
+  if (!lien || prefs.prefixe || !estIOS || prefs.iphoneFait) return;
+  e.preventDefault();
+  $("appelerQuandMeme").href = lien.href;
+  $("fenetreAppel").showModal();
+});
+$("appelerQuandMeme").addEventListener("click", () => $("fenetreAppel").close());
+$("voirReglages").addEventListener("click", () => { $("fenetreAppel").close(); ouvrirReglages(); });
+
+/* ---------- Démarrage ---------- */
+(async () => {
+  if (!DONNEES_CHIFFREES) {
+    $("erreur").textContent = "Aucune donnée : la page n'a pas été construite.";
+    return;
+  }
+  const cle = await cleMemorisee();
+  if (cle) {
+    try { demarrer(await dechiffrer(cle)); return; }
+    catch (e) { localStorage.removeItem(CLE_STOCKAGE); }
+  }
+  $("motdepasse").focus();
+})();
+</script>
+</body>
+</html>

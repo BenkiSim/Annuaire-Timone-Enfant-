@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f3b4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Annuaire">
+<title>Annuaire</title>
+<style>
+  :root {
+    --fond: #f3f5f7;
+    --carte: #ffffff;
+    --texte: #17222b;
+    --doux: #5d6b77;
+    --trait: #dde3e8;
+    --accent: #0f3b4f;
+    --appel: #127a5b;
+    --appel-texte: #ffffff;
+    --public: #8a4b08;
+    --public-fond: #fdf1e2;
+    --interne-fond: #e4f1ee;
+    --gris-fond: #eceff2;
+    --erreur: #b3261e;
+    --rayon: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #0e1418;
+      --carte: #172128;
+      --texte: #e7edf1;
+      --doux: #93a3ae;
+      --trait: #26333c;
+      --accent: #12495f;
+      --appel: #1f9a74;
+      --public: #f0b66d;
+      --public-fond: #3a2a16;
+      --interne-fond: #16332c;
+      --gris-fond: #222d35;
+      --erreur: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--fond);
+    color: var(--texte);
+    font-size: 16px;
+    line-height: 1.35;
+    -webkit-text-size-adjust: 100%;
+  }
+  button, input, select { font: inherit; }
+  [hidden] { display: none !important; }
+
+  /* Écran de verrouillage */
+  #verrou {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  #verrou form {
+    width: 100%;
+    max-width: 360px;
+    background: var(--carte);
+    border: 1px solid var(--trait);
+    border-radius: var(--rayon);
+    padding: 24px;
+  }
+  #verrou h1 { margin: 0 0 4px; font-size: 22px; }
+  #verrou p { margin: 0 0 18px; color: var(--doux); font-size: 14px; }
+  #verrou input[type=password] {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--trait);
+    border-radius: 8px;
+    background: var(--fond);
+    color: var(--texte);
+    font-size: 17px;
+  }
+  .case { display: flex; gap: 10px; align-items: center; margin: 14px 0 18px; font-size: 15px; }
+  .case input { width: 20px; height: 20px; }
+  .bouton-principal {
+    width: 100%;
+    padding: 13px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    font-size: 17px;
+  }
+  .bouton-principal:disabled { opacity: .6; }
+  #erreur { color: var(--erreur); font-size: 14px; margin: 12px 0 0; min-height: 1em; }
+
+  /* Annuaire */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--accent);
+    color: #fff;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 12px;
+  }
+  .ligne-titre { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .ligne-titre h1 { font-size: 18px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ligne-titre select {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    color: #fff;
+    border: 1px solid rgba(255,255,255,.4);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .ligne-titre select option { color: #000; }
+  .icone {
+    border: 1px solid rgba(255,255,255,.4);
+    background: transparent;
+    color: #fff;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  #recherche {
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 17px;
+    background: #fff;
+    color: #17222b;
+  }
+  #bandeau {
+    margin: 10px 12px 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--public-fond);
+    color: var(--texte);
+    font-size: 14px;
+  }
+  #bandeau button {
+    margin-top: 6px;
+    background: none;
+    border: 0;
+    color: var(--public);
+    font-weight: 600;
+    padding: 0;
+  }
+  main { padding: 4px 12px calc(32px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+  section h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--doux);
+    margin: 20px 4px 8px;
+  }
+  .liste {
+    background: var(--carte);
+    border: 1px solid var(--trait);
+    border-radius: var(--rayon);
+    overflow: hidden;
+  }
+  .entree { padding: 12px 14px; border-top: 1px solid var(--trait); }
+  .entree:first-child { border-top: 0; }
+  .nom { font-weight: 600; margin-bottom: 8px; }
+  .nom:last-child { margin-bottom: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .appel {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 150px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--appel);
+    color: var(--appel-texte);
+    text-decoration: none;
+  }
+  .appel .num { font-size: 17px; font-weight: 600; letter-spacing: .02em; }
+  .appel .detail { font-size: 12px; opacity: .85; }
+  .etiquette {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 6px;
+    vertical-align: 1px;
+  }
+  .etiquette.interne { background: var(--interne-fond); color: var(--appel); }
+  .etiquette.public { background: var(--public-fond); color: var(--public); }
+  .non-appelable {
+    display: inline-flex;
+    flex-direction: column;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--gris-fond);
+    color: var(--doux);
+  }
+  .non-appelable .num { font-size: 17px; font-weight: 600; color: var(--texte); }
+  .non-appelable .detail { font-size: 12px; }
+  .mail {
+    display: inline-flex;
+    align-items: center;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--trait);
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 14px;
+    word-break: break-all;
+  }
+  @media (prefers-color-scheme: dark) { .mail { color: #8fd0ea; } }
+  .vide { color: var(--doux); font-size: 14px; font-style: italic; }
+  .info { font-size: 15px; }
+  .info strong { display: block; margin-bottom: 2px; }
+  #aucun { text-align: center; color: var(--doux); margin-top: 40px; }
+
+  /* Fenêtres */
+  dialog {
+    border: 0;
+    border-radius: var(--rayon);
+    padding: 20px;
+    max-width: 380px;
+    width: calc(100% - 32px);
+    background: var(--carte);
+    color: var(--texte);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h3 { margin: 0 0 10px; font-size: 18px; }
+  dialog p, dialog ol { font-size: 15px; margin: 0 0 12px; }
+  dialog ol { padding-left: 20px; }
+  .boutons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .boutons button, .boutons a {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--trait);
+    background: transparent;
+    color: var(--texte);
+    text-decoration: none;
+    font-size: 15px;
+  }
+  .boutons .fort { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .reglage { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: 15px; }
+  .reglage input { width: 20px; height: 20px; margin-top: 1px; flex: none; }
+  .petit { font-size: 13px; color: var(--doux); }
+</style>
+</head>
+<body>
+
+<div id="verrou">
+  <form id="formulaire" autocomplete="off">
+    <h1>Annuaire</h1>
+    <p>Contenu protégé. Saisir le mot de passe.</p>
+    <input type="password" id="motdepasse" placeholder="Mot de passe" autocomplete="current-password" required>
+    <label class="case"><input type="checkbox" id="memoriser" checked> Mémoriser sur ce téléphone</label>
+    <button class="bouton-principal" type="submit" id="ouvrir">Ouvrir</button>
+    <p id="erreur" role="alert"></p>
+  </form>
+</div>
+
+<div id="appli" hidden>
+  <header>
+    <div class="ligne-titre">
+      <h1 id="titre"></h1>
+      <select id="choixHopital" aria-label="Hôpital" hidden></select>
+      <button class="icone" id="boutonReglages" type="button">Réglages</button>
+    </div>
+    <input type="search" id="recherche" placeholder="Rechercher un nom, un service, un poste" autocomplete="off">
+  </header>
+  <div id="bandeau" hidden>
+    <span id="texteBandeau"></span><br>
+    <button type="button" id="ouvrirReglagesBandeau">Voir comment faire</button>
+  </div>
+  <main id="contenu"></main>
+  <p id="aucun" hidden>Aucun résultat.</p>
+</div>
+
+<dialog id="fenetreReglages">
+  <h3>Réglages</h3>
+  <label class="reglage">
+    <input type="checkbox" id="optionPrefixe">
+    <span>Ajouter #31# devant chaque numéro (appel masqué)<br>
+    <span class="petit">Fonctionne sur Android. Sur iPhone, Apple bloque ce préfixe dans les liens : utiliser le réglage du téléphone ci-dessous.</span></span>
+  </label>
+  <p><strong>Masquer son numéro sur iPhone</strong></p>
+  <ol>
+    <li>Ouvrir Réglages, puis Téléphone (ou Apps, puis Téléphone).</li>
+    <li>Toucher « Afficher mon numéro ».</li>
+    <li>Désactiver l'option.</li>
+  </ol>
+  <p class="petit">Ce réglage s'applique à tous les appels du téléphone.</p>
+  <label class="reglage">
+    <input type="checkbox" id="optionIphoneFait">
+    <span>Le numéro est déjà masqué dans les réglages du téléphone</span>
+  </label>
+  <div class="boutons">
+    <button type="button" id="verrouiller">Verrouiller</button>
+    <button type="button" class="fort" id="fermerReglages">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="fenetreAppel">
+  <h3>Appel non masqué</h3>
+  <p>Sur iPhone, l'appel partira avec le numéro visible, sauf si « Afficher mon numéro » est désactivé dans les réglages du téléphone.</p>
+  <div class="boutons">
+    <button type="button" id="voirReglages">Voir comment faire</button>
+    <a href="#" class="fort" id="appelerQuandMeme">Appeler</a>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const DONNEES_CHIFFREES = /*DONNEES_CHIFFREES*/{"iterations":600000,"sel":"NBRY8YmuYj+XW63Zof0Uzw==","iv":"F6qj6jAo4ct+I98N","donnees":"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"};
+
+const CLE_STOCKAGE = "annuaire.cle";
+const PREFS = "annuaire.prefs";
+const $ = (id) => document.getElementById(id);
+
+const estIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+function lirePrefs() {
+  try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { return {}; }
+}
+function ecrirePrefs(p) { localStorage.setItem(PREFS, JSON.stringify(p)); }
+let prefs = lirePrefs();
+if (prefs.prefixe === undefined) prefs.prefixe = !estIOS;
+
+/* ---------- Chiffrement ---------- */
+const b64 = {
+  vers: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))),
+  depuis: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+};
+
+async function deriverCle(motDePasse) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(motDePasse), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt: b64.depuis(DONNEES_CHIFFREES.sel), iterations: DONNEES_CHIFFREES.iterations },
+    base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+}
+
+async function dechiffrer(cle) {
+  const clair = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64.depuis(DONNEES_CHIFFREES.iv) }, cle, b64.depuis(DONNEES_CHIFFREES.donnees));
+  return JSON.parse(new TextDecoder().decode(clair));
+}
+
+async function cleMemorisee() {
+  const s = localStorage.getItem(CLE_STOCKAGE);
+  if (!s) return null;
+  try {
+    return await crypto.subtle.importKey("raw", b64.depuis(s), "AES-GCM", false, ["decrypt"]);
+  } catch (e) { return null; }
+}
+
+/* ---------- Numéros ---------- */
+function formater(n) { return n.replace(/(\d{2})(?=\d)/g, "$1 "); }
+
+// Classe un numéro brut selon la règle de l'hôpital.
+function analyser(brut, regle) {
+  const d = brut.replace(/\D/g, "");
+  if (d.length === 10) {
+    if (regle && d.startsWith(regle.prefixeDirect)) {
+      return { type: "interne", tel: d, poste: regle.prefixePoste + d.slice(-regle.chiffresConserves) };
+    }
+    return { type: "public", tel: d };
+  }
+  if (regle && d.length === 5 && d.startsWith(regle.prefixePoste)) {
+    return { type: "interne", tel: regle.prefixeDirect + d.slice(-regle.chiffresConserves), poste: d };
+  }
+  return { type: "poste-seul", poste: d };
+}
+
+function lienAppel(tel) {
+  return prefs.prefixe ? "tel:%2331%23" + tel : "tel:" + tel;
+}
+
+/* ---------- Affichage ---------- */
+let annuaire = null;
+let hopital = null;
+
+function el(balise, attrs, ...enfants) {
+  const n = document.createElement(balise);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else if (k.startsWith("data-")) n.setAttribute(k, v); else n[k] = v;
+  }
+  for (const e of enfants) if (e != null) n.append(e);
+  return n;
+}
+
+function normaliser(s) {
+  return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+function blocNumero(brut, entree) {
+  const a = analyser(brut, hopital.regle);
+  if (a.type === "poste-seul") {
+    return el("span", { class: "non-appelable" },
+      el("span", { class: "num" }, a.poste),
+      el("span", { class: "detail" }, "Poste interne uniquement"));
+  }
+  const detail = a.type === "interne" ? "Poste " + a.poste : "Numéro public";
+  if (entree.fax) {
+    return el("span", { class: "non-appelable" },
+      el("span", { class: "num" }, formater(a.tel)),
+      el("span", { class: "detail" }, "Fax"));
+  }
+  const lien = el("a", { class: "appel", href: lienAppel(a.tel) },
+    el("span", { class: "num" }, formater(a.tel)),
+    el("span", { class: "detail" }, detail));
+  lien.dataset.tel = a.tel;
+  return lien;
+}
+
+function etiquetteEntree(entree) {
+  const types = new Set(entree.numeros.map((n) => analyser(n, hopital.regle).type));
+  if (types.has("public")) return el("span", { class: "etiquette public" }, "public");
+  if (types.size) return el("span", { class: "etiquette interne" }, "interne");
+  return null;
+}
+
+function afficher() {
+  const contenu = $("contenu");
+  contenu.replaceChildren();
+  $("titre").textContent = hopital.nom;
+  document.title = "Annuaire - " + hopital.nom;
+
+  for (const section of hopital.sections) {
+    const liste = el("div", { class: "liste" });
+    for (const entree of section.entrees) {
+      const actions = el("div", { class: "actions" });
+      for (const n of entree.numeros) actions.append(blocNumero(n, entree));
+      if (entree.email) actions.append(el("a", { class: "mail", href: "mailto:" + entree.email }, entree.email));
+      if (!entree.numeros.length && !entree.email) actions.append(el("span", { class: "vide" }, "Numéro à compléter"));
+      const bloc = el("div", { class: "entree" },
+        el("div", { class: "nom" }, entree.nom, etiquetteEntree(entree)), actions);
+      bloc.dataset.recherche = normaliser([section.nom, entree.nom, entree.email, ...entree.numeros,
+        ...entree.numeros.map((n) => { const a = analyser(n, hopital.regle); return (a.tel || "") + " " + (a.poste || ""); })].join(" "));
+      liste.append(bloc);
+    }
+    contenu.append(el("section", {}, el("h2", {}, section.nom), liste));
+  }
+
+  if (hopital.infos && hopital.infos.length) {
+    const liste = el("div", { class: "liste" });
+    for (const info of hopital.infos) {
+      const bloc = el("div", { class: "entree info" }, el("strong", {}, info.nom), info.texte);
+      bloc.dataset.recherche = normaliser("infos " + info.nom + " " + info.texte);
+      liste.append(bloc);
+    }
+    contenu.append(el("section", {}, el("h2", {}, "Infos"), liste));
+  }
+  filtrer();
+}
+
+function filtrer() {
+  const mots = normaliser($("recherche").value).split(/\s+/).filter(Boolean);
+  let total = 0;
+  for (const section of $("contenu").children) {
+    let visibles = 0;
+    for (const bloc of section.querySelectorAll(".entree")) {
+      const ok = mots.every((m) => bloc.dataset.recherche.includes(m));
+      bloc.hidden = !ok;
+      if (ok) visibles++;
+    }
+    section.hidden = visibles === 0;
+    total += visibles;
+  }
+  $("aucun").hidden = total > 0;
+}
+
+function majBandeau() {
+  const afficherBandeau = estIOS && !prefs.iphoneFait;
+  $("bandeau").hidden = !afficherBandeau;
+  $("texteBandeau").textContent = "Sur iPhone, le masquage automatique (#31#) est bloqué par Apple. Le numéro doit être masqué une fois dans les réglages du téléphone.";
+}
+
+function choisirHopital(id) {
+  hopital = annuaire.hopitaux.find((h) => h.id === id) || annuaire.hopitaux[0];
+  prefs.hopital = hopital.id;
+  ecrirePrefs(prefs);
+  afficher();
+}
+
+function demarrer(donnees) {
+  annuaire = donnees;
+  $("verrou").hidden = true;
+  $("appli").hidden = false;
+  const choix = $("choixHopital");
+  if (annuaire.hopitaux.length > 1) {
+    choix.replaceChildren(...annuaire.hopitaux.map((h) => el("option", { value: h.id }, h.nom)));
+    choix.hidden = false;
+    $("titre").hidden = true;
+  }
+  choisirHopital(prefs.hopital);
+  choix.value = hopital.id;
+  majBandeau();
+}
+
+/* ---------- Événements ---------- */
+$("formulaire").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("erreur").textContent = "";
+  $("ouvrir").disabled = true;
+  $("ouvrir").textContent = "Ouverture...";
+  try {
+    const cle = await deriverCle($("motdepasse").value);
+    const donnees = await dechiffrer(cle);
+    if ($("memoriser").checked) {
+      localStorage.setItem(CLE_STOCKAGE, b64.vers(await crypto.subtle.exportKey("raw", cle)));
+    }
+    $("motdepasse").value = "";
+    demarrer(donnees);
+  } catch (e) {
+    $("erreur").textContent = "Mot de passe incorrect.";
+  } finally {
+    $("ouvrir").disabled = false;
+    $("ouvrir").textContent = "Ouvrir";
+  }
+});
+
+$("recherche").addEventListener("input", filtrer);
+$("choixHopital").addEventListener("change", (e) => { choisirHopital(e.target.value); window.scrollTo(0, 0); });
+
+function ouvrirReglages() {
+  $("optionPrefixe").checked = prefs.prefixe;
+  $("optionIphoneFait").checked = !!prefs.iphoneFait;
+  $("fenetreReglages").showModal();
+}
+$("boutonReglages").addEventListener("click", ouvrirReglages);
+$("ouvrirReglagesBandeau").addEventListener("click", ouvrirReglages);
+$("fermerReglages").addEventListener("click", () => $("fenetreReglages").close());
+$("optionPrefixe").addEventListener("change", (e) => { prefs.prefixe = e.target.checked; ecrirePrefs(prefs); afficher(); });
+$("optionIphoneFait").addEventListener("change", (e) => { prefs.iphoneFait = e.target.checked; ecrirePrefs(prefs); majBandeau(); });
+$("verrouiller").addEventListener("click", () => {
+  localStorage.removeItem(CLE_STOCKAGE);
+  location.reload();
+});
+
+// Sur iPhone, sans préfixe ni réglage confirmé : avertir avant l'appel.
+$("contenu").addEventListener("click", (e) => {
+  const lien = e.target.closest("a.appel");
+  if (!lien || prefs.prefixe || !estIOS || prefs.iphoneFait) return;
+  e.preventDefault();
+  $("appelerQuandMeme").href = lien.href;
+  $("fenetreAppel").showModal();
+});
+$("appelerQuandMeme").addEventListener("click", () => $("fenetreAppel").close());
+$("voirReglages").addEventListener("click", () => { $("fenetreAppel").close(); ouvrirReglages(); });
+
+/* ---------- Démarrage ---------- */
+(async () => {
+  if (!DONNEES_CHIFFREES) {
+    $("erreur").textContent = "Aucune donnée : la page n'a pas été construite.";
+    return;
+  }
+  const cle = await cleMemorisee();
+  if (cle) {
+    try { demarrer(await dechiffrer(cle)); return; }
+    catch (e) { localStorage.removeItem(CLE_STOCKAGE); }
+  }
+  $("motdepasse").focus();
+})();
+</script>
+</body>
+</html>
