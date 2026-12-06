@@ -2,6 +2,10 @@
 
 Page HTML unique, consultée sur téléphone, pour appeler les numéros de l'hôpital en numéro masqué.
 
+**Lien de l'application : https://benkisim.github.io/Annuaire-Timone-Enfant-/**
+
+Sur le téléphone, ouvrir ce lien, saisir le mot de passe, puis l'ajouter à l'écran d'accueil (Safari : Partager > Sur l'écran d'accueil ; Chrome : menu > Ajouter à l'écran d'accueil).
+
 - `index.html` : page publiée. La liste des numéros y est chiffrée (AES-GCM, clé dérivée du mot de passe par PBKDF2-SHA256, 600 000 itérations).
 - `modele/page.html` : modèle de la page, sans données.
 - `donnees/annuaire.json` : liste en clair. Ce dossier est exclu de Git et ne doit jamais être commité.
