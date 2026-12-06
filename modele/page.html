@@ -465,17 +465,35 @@ async function cleMemorisee() {
 /* ---------- Numéros ---------- */
 function formater(n) { return n.replace(/(\d{2})(?=\d)/g, "$1 "); }
 
-// Classe un numéro brut selon la règle de l'hôpital.
-function analyser(brut, regle) {
+// Règles de conversion poste <-> numéro direct d'un hôpital, du début de poste le plus long au plus court.
+// Format : [{ debut, prefixe, garder }] ; l'ancien format { prefixePoste, prefixeDirect, chiffresConserves } reste lu.
+function reglesDe(h) {
+  if (!h._regles) {
+    let liste = h.regles || [];
+    if (!h.regles && h.regle) {
+      liste = [{ debut: h.regle.prefixePoste, prefixe: h.regle.prefixeDirect, garder: h.regle.chiffresConserves }];
+    }
+    h._regles = [...liste].sort((x, y) => y.debut.length - x.debut.length);
+  }
+  return h._regles;
+}
+
+// Classe un numéro brut selon les règles de l'hôpital.
+function analyser(brut, h) {
   const d = brut.replace(/\D/g, "");
+  const regles = h ? reglesDe(h) : [];
   if (d.length === 10) {
-    if (regle && d.startsWith(regle.prefixeDirect)) {
-      return { type: "interne", tel: d, poste: regle.prefixePoste + d.slice(-regle.chiffresConserves) };
+    for (const r of regles) {
+      if (!d.startsWith(r.prefixe)) continue;
+      const poste = (r.garder < 5 ? r.debut : "") + d.slice(-r.garder);
+      if (poste.length === 5 && poste.startsWith(r.debut)) return { type: "interne", tel: d, poste };
     }
     return { type: "public", tel: d };
   }
-  if (regle && d.length === 5 && d.startsWith(regle.prefixePoste)) {
-    return { type: "interne", tel: regle.prefixeDirect + d.slice(-regle.chiffresConserves), poste: d };
+  if (d.length === 5) {
+    for (const r of regles) {
+      if (d.startsWith(r.debut)) return { type: "interne", tel: r.prefixe + d.slice(-r.garder), poste: d };
+    }
   }
   return { type: "poste-seul", poste: d };
 }
@@ -508,7 +526,7 @@ function lireNumero(item) {
 
 function blocNumero(item, entree, section) {
   const { n, libelle, fax } = lireNumero(item);
-  const a = analyser(n, hopital.regle);
+  const a = analyser(n, hopital);
   if (a.type === "poste-seul") {
     return el("span", { class: "non-appelable" },
       el("span", { class: "num" }, a.poste),
@@ -521,7 +539,7 @@ function blocNumero(item, entree, section) {
   }
   let detail = libelle;
   if (a.type === "interne") detail = libelle ? libelle + " (poste " + a.poste + ")" : "Poste " + a.poste;
-  else if (!detail) detail = hopital.regle ? "Numéro public" : "Appeler";
+  else if (!detail) detail = reglesDe(hopital).length ? "Numéro public" : "Appeler";
   const lien = el("a", { class: "appel", href: lienAppel(a.tel) },
     el("span", { class: "num" }, formater(a.tel)),
     el("span", { class: "detail" }, detail));
@@ -532,8 +550,8 @@ function blocNumero(item, entree, section) {
 
 // L'étiquette « public » n'a de sens que dans un hôpital qui a aussi des postes internes.
 function etiquetteEntree(entree) {
-  if (!hopital.regle) return null;
-  const types = new Set(entree.numeros.map((i) => analyser(lireNumero(i).n, hopital.regle).type));
+  if (!reglesDe(hopital).length) return null;
+  const types = new Set(entree.numeros.map((i) => analyser(lireNumero(i).n, hopital).type));
   return types.has("public") ? el("span", { class: "etiquette public" }, "public") : null;
 }
 
@@ -580,7 +598,7 @@ function afficher() {
       bloc.dataset.recherche = normaliser([section.nom, entree.nom, entree.note, ...emails,
         ...entree.numeros.map((i) => {
           const { n, libelle } = lireNumero(i);
-          const a = analyser(n, hopital.regle);
+          const a = analyser(n, hopital);
           return [n, a.tel, a.poste, libelle].filter(Boolean).join(" ");
         })].join(" "));
       liste.append(bloc);
@@ -640,7 +658,7 @@ function construireIndex() {
       for (const e of s.entrees) {
         for (const i of e.numeros) {
           const { n, fax } = lireNumero(i);
-          const a = analyser(n, h.regle);
+          const a = analyser(n, h);
           if (!a.tel || fax || e.fax) continue;
           if (!index.has(a.tel)) index.set(a.tel, []);
           const liste = index.get(a.tel);

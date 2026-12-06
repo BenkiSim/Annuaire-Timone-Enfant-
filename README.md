@@ -30,13 +30,24 @@ MOT_DE_PASSE='...' node outils/construire.mjs
 ## Hôpitaux
 
 - CH Toulon (Sainte-Musse) : annuaire du service de pédiatrie.
-- AP-HM Timone, Hôpital Nord et Conception : services liés à la pédiatrie, relevés sur fr.ap-hm.fr/services le 6 décembre 2026.
+- AP-HM Timone, Hôpital Nord et Conception : fiches de fr.ap-hm.fr/services (relevées le 6 décembre 2026), complétées par le tableur « Annuaire Timone Enfant v1 », l'annuaire Word interne de la Timone et les coordonnées de la dermatologie.
 
 Le choix de l'hôpital se fait en haut de la page et reste mémorisé. Un numéro peut porter un libellé (« Secrétariat », « Rendez-vous ») et être marqué comme fax.
 
-## Règle de conversion des postes
+## Règles de conversion des postes
 
-Chaque hôpital peut définir une règle dans `regle` (l'AP-HM n'en a pas : tous ses numéros sont déjà complets). Pour Toulon, un poste à 5 chiffres commençant par 4 (ex. 45849) devient le numéro direct 04 94 14 58 49. Les autres postes (6xxxx, 8xxxx, 5xxxx, 1xxxx) sont affichés comme « poste interne uniquement », sans bouton d'appel.
+Chaque hôpital définit une liste `regles` : `[{ "debut": "8", "prefixe": "04913", "garder": 5 }]`. Un poste à 5 chiffres qui commence par `debut` devient `prefixe` suivi de ses `garder` derniers chiffres ; à l'inverse, un numéro complet qui commence par `prefixe` affiche son poste. L'ancien format `regle` (Toulon) reste lu.
+
+| Hôpital | Poste | Numéro direct | Exemple vérifié |
+| --- | --- | --- | --- |
+| Toulon | 4xxxx | 04 94 14 + 4 derniers chiffres | 45849 = 04 94 14 58 49 |
+| AP-HM | 8xxxx | 04 91 3 + poste | 86945 = 04 91 38 69 45 |
+| AP-HM | 37xxx | 04 91 3 + poste | 37099 = 04 91 33 70 99 |
+| AP-HM | 2xxxx | 04 13 4 + poste | 29525 = 04 13 42 95 25 |
+| AP-HM | 32xxx, 35xxx | 04 13 7 + poste | 32065 = 04 13 73 20 65 |
+| AP-HM | 6xxxx | 04 91 9 + poste | 68845 = 04 91 96 88 45 |
+
+Les autres postes sont affichés « poste interne uniquement », sans bouton d'appel : à Toulon les 6xxxx, 8xxxx, 5xxxx et 1xxxx ; à l'AP-HM les numéros abrégés 7xxxx (DECT ou bip), les 38xxx et les numéros courts (590).
 
 ## Appel masqué
 
