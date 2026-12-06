@@ -10,6 +10,7 @@ Sur le téléphone, ouvrir ce lien, saisir le mot de passe, puis l'ajouter à l'
 - `modele/page.html` : modèle de la page, sans données.
 - `donnees/annuaire.json` : liste en clair. Ce dossier est exclu de Git et ne doit jamais être commité.
 - `outils/construire.mjs` : génère `index.html` à partir de `donnees/annuaire.json`.
+- `polices/` : police Montserrat (licence SIL OFL, voir `polices/OFL.txt`).
 - `outils/extraire.mjs` : reconstitue `donnees/annuaire.json` à partir de `index.html`.
 
 ## Commandes
@@ -41,3 +42,7 @@ Chaque hôpital peut définir une règle dans `regle` (l'AP-HM n'en a pas : tous
 
 - Android : les liens composent `#31#` devant le numéro.
 - iPhone : Apple bloque `#` dans les liens d'appel. La page affiche la marche à suivre pour désactiver « Afficher mon numéro » dans les réglages du téléphone.
+
+## Apparence
+
+Le style reprend la charte visible sur fr.ap-hm.fr : police Montserrat, bleu marine #004479, bleu #0069B4, cyan #33CCFF, orange #FD9C12, fond gris #EDEDED, angles droits et titres en majuscules. Le logo de l'AP-HM n'est pas utilisé. Un thème sombre est appliqué automatiquement si le téléphone est réglé en mode sombre.
