@@ -32,7 +32,7 @@ MOT_DE_PASSE='...' node outils/construire.mjs
 - CH Toulon (Sainte-Musse) : annuaire du service de pédiatrie.
 - AP-HM Timone, Hôpital Nord et Conception : fiches de fr.ap-hm.fr/services (relevées le 6 décembre 2026), complétées par le tableur « Annuaire Timone Enfant v1 », l'annuaire Word interne de la Timone et les coordonnées de la dermatologie.
 
-Le choix de l'hôpital se fait en haut de la page et reste mémorisé. Dans une rubrique de 5 lignes ou plus, les numéros sont regroupés sous des intertitres : « Secrétariats et rendez-vous », « IDE et cadres », « Médecins et internes » (médecins classés par nom de famille) et « Autres numéros du service ». Le classement se fait à partir du nom de la ligne, dans `modele/page.html` (constante `GROUPES`). Un numéro peut porter un libellé (« Secrétariat », « Rendez-vous ») et être marqué comme fax.
+Le choix de l'hôpital se fait en haut de la page et reste mémorisé. Dans chaque rubrique, les numéros sont regroupés dans cet ordre : « Secrétariats et rendez-vous », « Infirmières (IDE) et cadres », « Internes », « Médecins » (classés par nom de famille), « Avis », puis « Autres numéros du service ». Sous la recherche, les boutons Tout, Secrétariats, IDE, Internes, Médecins et Avis n'affichent qu'un type de numéro dans tout l'hôpital, et se combinent avec la recherche. Le classement se fait à partir du nom de la ligne, dans `modele/page.html` (constante `GROUPES`). Un numéro peut porter un libellé (« Secrétariat », « Rendez-vous ») et être marqué comme fax.
 
 ## Règles de conversion des postes
 

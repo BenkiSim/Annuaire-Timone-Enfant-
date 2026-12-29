@@ -171,6 +171,27 @@
     background: #fff;
     color: #454545;
   }
+  #filtres {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    margin: 10px -14px 0;
+    padding: 0 14px;
+    scrollbar-width: none;
+  }
+  #filtres::-webkit-scrollbar { display: none; }
+  #filtres button {
+    flex: none;
+    border: 1px solid rgba(255, 255, 255, .55);
+    background: transparent;
+    color: #fff;
+    border-radius: 0;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  #filtres button[aria-pressed="true"] { background: var(--cyan); border-color: var(--cyan); color: #004479; }
   #raccourcis {
     display: flex;
     gap: 0;
@@ -372,6 +393,7 @@
       <button class="icone" id="boutonReglages" type="button">Réglages</button>
     </div>
     <input type="search" id="recherche" placeholder="Rechercher : nom, service, poste" autocomplete="off">
+    <div id="filtres" role="group" aria-label="Type de numéro"></div>
     <nav id="raccourcis" aria-label="Rubriques"></nav>
   </header>
   <div id="bandeau" hidden>
@@ -573,11 +595,15 @@ function emailsDe(entree) {
 
 /* ---------- Regroupement dans une rubrique ---------- */
 const GROUPES = [
-  { id: "soins", titre: "IDE et cadres", motif: /^ide\b|\bide\b|infirmi|\bcadres?\b|puericult|sage-femme|\bsf\b|aide-soign|\bipa\b/ },
-  { id: "secretariat", titre: "Secrétariats et rendez-vous", motif: /secretari|\brdv\b|rendez-vous|accueil|agent administratif|bureau des entree/ },
-  { id: "medecins", titre: "Médecins et internes", motif: /^(dr|pr)\b|\b(dr|pr|docteur|professeur)\.? |medecins?\b|bureau medical|\binternes?\b|\bsenior\b|\bcca\b|\bassistant\b|docteur junior|\bavis\b|anesthesiste|anesthesite|pediatre|neonatologue|\bgarde$/ },
+  { id: "soins", titre: "Infirmières (IDE) et cadres", court: "IDE", motif: /^ide\b|\bide\b|infirmi|\bcadres?\b|puericult|sage-femme|\bsf\b|aide-soign|\bipa\b/ },
+  { id: "secretariat", titre: "Secrétariats et rendez-vous", court: "Secrétariats", motif: /secretari|\brdv\b|rendez-vous|accueil|agent administratif|bureau des entree/ },
+  { id: "avis", titre: "Avis", court: "Avis", motif: /\bavis\b/ },
+  { id: "internes", titre: "Internes", court: "Internes", motif: /\binternes?\b|docteur junior|\bdj\b/ },
+  { id: "medecins", titre: "Médecins", court: "Médecins", motif: /^(dr|pr)\b|\b(dr|pr|docteur|professeur)\.? |medecins?\b|bureau medical|\bsenior\b|\bcca\b|\bassistant\b|anesthesiste|anesthesite|pediatre|neonatologue|\bgarde$/ },
 ];
-const AUTRES = { id: "autres", titre: "Autres numéros du service" };
+// Ordre d'affichage dans une rubrique.
+const ORDRE_GROUPES = ["secretariat", "soins", "internes", "medecins", "avis", "autres"];
+const AUTRES = { id: "autres", titre: "Autres numéros du service", court: "Autres" };
 
 // Professionnels non médicaux et lignes techniques : jamais rangés avec les IDE ou les médecins.
 const HORS_GROUPE = /psycholog|assistante sociale|dieteti|educat|kine|orthophon|\bfax\b/;
@@ -616,15 +642,14 @@ function grouper(section) {
   const paquets = new Map([...GROUPES, AUTRES].map((g) => [g.id, { groupe: g, entrees: [] }]));
   for (const e of section.entrees) paquets.get(groupeDe(e).id).entrees.push(e);
   const med = paquets.get("medecins").entrees;
+  // Médecins nommés triés par nom de famille, après les lignes communes (bureau médical, sénior).
   const sansNom = med.filter((e) => !nomDeFamille(e.nom));
   const nommes = med.filter((e) => nomDeFamille(e.nom)).sort((a, b) => nomDeFamille(a.nom).localeCompare(nomDeFamille(b.nom), "fr"));
   paquets.get("medecins").entrees = [...sansNom, ...nommes];
   const remplis = [...paquets.values()].filter((x) => x.entrees.length);
   // Pas d'intertitre pour une petite rubrique ou une rubrique d'un seul type.
-  if (section.entrees.length < 5 || remplis.length < 2) return [{ groupe: null, entrees: section.entrees }];
-  const ordre = ["secretariat", "soins", "medecins", "autres"];
-  // Les secrétariats d'abord, puis IDE, médecins et le reste.
-  return remplis.sort((a, b) => ordre.indexOf(a.groupe.id) - ordre.indexOf(b.groupe.id));
+  if (section.entrees.length < 3 || remplis.length < 2) return [{ groupe: null, entrees: section.entrees }];
+  return remplis.sort((a, b) => ORDRE_GROUPES.indexOf(a.groupe.id) - ORDRE_GROUPES.indexOf(b.groupe.id));
 }
 
 function afficher() {
@@ -666,6 +691,7 @@ function afficher() {
       for (const n of entree.numeros) actions.append(blocNumero(n, entree, section));
       if (!entree.numeros.length && !emails.length) actions.append(el("span", { class: "vide" }, "Numéro à compléter"));
       const bloc = el("div", { class: "entree" }, identite, actions.children.length ? actions : null);
+      bloc.dataset.groupe = groupeDe(entree).id;
       bloc.dataset.recherche = normaliser([section.nom, paquet.groupe && paquet.groupe.titre, entree.nom, entree.note, ...emails,
         ...entree.numeros.map((i) => {
           const { n, libelle } = lireNumero(i);
@@ -690,13 +716,35 @@ function afficher() {
   filtrer();
 }
 
+/* ---------- Filtre par type de numéro ---------- */
+let filtreType = "tout";
+
+function construireFiltres() {
+  const zone = $("filtres");
+  const types = [{ id: "tout", court: "Tout" }, ...ORDRE_GROUPES.filter((id) => id !== "autres")
+    .map((id) => GROUPES.find((g) => g.id === id))];
+  for (const t of types) {
+    const b = el("button", { type: "button" }, t.court);
+    b.dataset.type = t.id;
+    b.setAttribute("aria-pressed", String(t.id === filtreType));
+    b.addEventListener("click", () => {
+      filtreType = t.id;
+      for (const x of zone.children) x.setAttribute("aria-pressed", String(x.dataset.type === filtreType));
+      filtrer();
+      window.scrollTo({ top: 0 });
+    });
+    zone.append(b);
+  }
+}
+
 function filtrer() {
   const mots = normaliser($("recherche").value).split(/\s+/).filter(Boolean);
   let total = 0;
   for (const section of $("contenu").children) {
     let visibles = 0;
     for (const bloc of section.querySelectorAll(".entree")) {
-      const ok = mots.every((m) => bloc.dataset.recherche.includes(m));
+      const ok = mots.every((m) => bloc.dataset.recherche.includes(m)) &&
+        (filtreType === "tout" || bloc.dataset.groupe === filtreType);
       bloc.hidden = !ok;
       if (ok) visibles++;
     }
@@ -783,6 +831,7 @@ $("formulaire").addEventListener("submit", async (ev) => {
 });
 
 $("recherche").addEventListener("input", filtrer);
+construireFiltres();
 $("choixHopital").addEventListener("change", (e) => { choisirHopital(e.target.value); window.scrollTo(0, 0); });
 
 function ouvrirReglages() {
